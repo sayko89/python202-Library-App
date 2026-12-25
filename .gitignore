@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+venv/
+
+# Kişisel kitap listesi: uygulama ilk kayıtta kendisi oluşturur
+library.json
+library.json.bozuk*
+library.json.tmp
