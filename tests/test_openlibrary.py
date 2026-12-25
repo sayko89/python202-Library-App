@@ -31,6 +31,6 @@ def test_author_error_does_not_lose_the_book(openlibrary):
     assert OpenLibraryClient.fetch_book_info(FOX) == {"title": "Fantastic Mr. Fox", "authors": ""}
 
 
-@pytest.mark.skipif(not os.getenv("OPENLIBRARY_LIVE"), reason="canlı test: OPENLIBRARY_LIVE=1")
+@pytest.mark.skipif(not os.getenv("OPENLIBRARY_LIVE"), reason="live test: set OPENLIBRARY_LIVE=1")
 def test_live_service():
     assert OpenLibraryClient.fetch_book_info(FOX)["title"] == "Fantastic Mr. Fox"

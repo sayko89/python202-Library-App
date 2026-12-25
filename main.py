@@ -3,12 +3,12 @@ from library import BookExistsError, BookNotFoundError, Library
 from services.openlibrary_client import OpenLibraryError
 
 MENU = """
---- Kütüphane Menüsü ---
-1. Kitap ekle (ISBN ile)
-2. Kitap sil
-3. Kitapları listele
-4. Kitap ara (ISBN, başlık ya da yazar)
-5. Çıkış"""
+--- Library Menu ---
+1. Add a book (by ISBN)
+2. Remove a book
+3. List books
+4. Search (ISBN, title or author)
+5. Quit"""
 
 
 def print_books(books, empty_message):
@@ -20,20 +20,20 @@ def print_books(books, empty_message):
 
 def run_choice(library: Library, choice: str) -> None:
     if choice == "1":
-        print(f"Kitap eklendi: {library.add_book(input('ISBN: '))}")
+        print(f"Added: {library.add_book(input('ISBN: '))}")
     elif choice == "2":
-        print(f"Kitap silindi: {library.remove_book(input('Silinecek kitabın ISBN numarası: '))}")
+        print(f"Removed: {library.remove_book(input('ISBN of the book to remove: '))}")
     elif choice == "3":
-        print_books(library.list_books(), "Kütüphane boş.")
+        print_books(library.list_books(), "The library is empty.")
     elif choice == "4":
-        text = input("Aranacak ISBN, başlık ya da yazar: ").strip()
+        text = input("ISBN, title or author: ").strip()
         if not text:
-            print("Aramak için bir şey yaz.")
+            print("Type something to search for.")
             return
         book = library.find_book(text)
-        print_books([book] if book else library.search_books(text), "Kitap bulunamadı.")
+        print_books([book] if book else library.search_books(text), "No books found.")
     else:
-        print("Geçersiz seçim.")
+        print("Invalid choice.")
 
 
 def main():
@@ -41,7 +41,7 @@ def main():
     while True:
         print(MENU)
         try:
-            choice = input("Seçiminiz: ").strip()
+            choice = input("Your choice: ").strip()
             if choice == "5":
                 break
             run_choice(library, choice)
@@ -50,7 +50,7 @@ def main():
         except (EOFError, KeyboardInterrupt):
             print()
             break
-    print("Çıkılıyor...")
+    print("Goodbye!")
 
 
 if __name__ == "__main__":

@@ -4,7 +4,7 @@ __pycache__/
 .venv/
 venv/
 
-# Kişisel kitap listesi: uygulama ilk kayıtta kendisi oluşturur
+# Personal book list: the app creates it on the first save
 library.json
-library.json.bozuk*
+library.json.broken*
 library.json.tmp

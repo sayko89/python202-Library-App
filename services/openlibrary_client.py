@@ -4,7 +4,7 @@ import httpx
 
 
 class OpenLibraryError(Exception):
-    """Open Library'ye ulaşılamadı ya da beklenmeyen bir yanıt geldi."""
+    """Open Library could not be reached or sent an unexpected response."""
 
 
 class OpenLibraryClient:
@@ -15,9 +15,12 @@ class OpenLibraryClient:
 
     @staticmethod
     def fetch_book_info(isbn: str) -> Optional[dict]:
-        """{title, authors} döndürür. Kitap yoksa None, servis hatasında OpenLibraryError."""
-        # /isbn/... adresi asıl kayda (/books/...) yönlendirir; httpx bunu
-        # follow_redirects=True verilmedikçe takip etmez.
+        """Return {title, authors}, or None if there is no such book.
+
+        Raises OpenLibraryError when the service fails.
+        """
+        # /isbn/... redirects to the actual record (/books/...); httpx does not
+        # follow redirects unless follow_redirects=True is set.
         with httpx.Client(
             base_url=OpenLibraryClient.BASE_URL,
             headers=OpenLibraryClient.HEADERS,
@@ -32,11 +35,11 @@ class OpenLibraryClient:
 
     @staticmethod
     def _author_names(client: httpx.Client, edition: dict) -> List[str]:
-        """Yazar adı alınamazsa kitap yine de eklenebilsin diye hatayı yutar."""
+        """Swallow errors here, so a book can be added even without its author."""
         try:
             keys = [a["key"] for a in edition.get("authors", []) if a.get("key")]
             if not keys and edition.get("works"):
-                # Bazı baskılarda yazar yok, yalnızca bağlı olduğu eserde yazıyor.
+                # Some editions have no author; only the work they belong to does.
                 work = OpenLibraryClient._get_json(client, f"{edition['works'][0]['key']}.json")
                 keys = [a["author"]["key"] for a in (work or {}).get("authors", [])]
             authors = [OpenLibraryClient._get_json(client, f"{key}.json") for key in keys]
@@ -53,7 +56,7 @@ class OpenLibraryClient:
             response.raise_for_status()
             data = response.json()
         except (httpx.HTTPError, ValueError) as exc:
-            raise OpenLibraryError("Open Library'ye ulaşılamadı, biraz sonra tekrar dene.") from exc
+            raise OpenLibraryError("Could not reach Open Library, try again in a moment.") from exc
         if not isinstance(data, dict):
-            raise OpenLibraryError("Open Library beklenmeyen bir yanıt döndürdü.")
+            raise OpenLibraryError("Open Library sent an unexpected response.")
         return data

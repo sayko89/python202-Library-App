@@ -8,9 +8,9 @@ def test_menu_flow(library, monkeypatch, capsys):
     monkeypatch.setattr(main, "Library", lambda: library)
     main.main()
     output = capsys.readouterr().out
-    assert "Kitap eklendi: Fantastic Mr. Fox - Roald Dahl" in output
-    assert "Geçersiz ISBN: 123" in output
-    assert "Kitap silindi" in output
-    assert "Kütüphane boş." in output
-    assert "Geçersiz seçim." in output
-    assert "Çıkılıyor..." in output
+    assert "Added: Fantastic Mr. Fox - Roald Dahl" in output
+    assert "Invalid ISBN: 123" in output
+    assert "Removed: " in output
+    assert "The library is empty." in output
+    assert "Invalid choice." in output
+    assert "Goodbye!" in output

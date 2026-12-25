@@ -11,7 +11,7 @@ from services.openlibrary_client import OpenLibraryError
 
 app = FastAPI(
     title="Library API",
-    description="ISBN ile kitap ekleyen küçük kütüphane servisi. Kitap bilgileri Open Library'den gelir.",
+    description="A small library service that adds books by ISBN. Book details come from Open Library.",
     version="1.1.0",
 )
 
@@ -53,26 +53,26 @@ for error in STATUS_CODES:
     app.add_exception_handler(error, handle_library_error)
 
 
-@app.get("/books", response_model=List[BookResponse], summary="Kitapları listele ya da ara")
+@app.get("/books", response_model=List[BookResponse], summary="List or search books")
 def get_books(q: Optional[str] = None, library: Library = Depends(get_library)):
     books = library.search_books(q) if q else library.list_books()
     return [b.to_dict() for b in books]
 
 
-@app.get("/books/{isbn}", response_model=BookResponse, summary="Tek kitabı getir")
+@app.get("/books/{isbn}", response_model=BookResponse, summary="Get one book")
 def get_book(isbn: str, library: Library = Depends(get_library)):
     book = library.find_book(isbn)
     if book is None:
-        raise HTTPException(status_code=404, detail=f"Kütüphanede yok: {isbn}")
+        raise HTTPException(status_code=404, detail=f"Not in the library: {isbn}")
     return book.to_dict()
 
 
-@app.post("/books", response_model=BookResponse, status_code=201, summary="ISBN ile kitap ekle")
+@app.post("/books", response_model=BookResponse, status_code=201, summary="Add a book by ISBN")
 def add_book(request: ISBNRequest, library: Library = Depends(get_library)):
     return library.add_book(request.isbn).to_dict()
 
 
-@app.delete("/books/{isbn}", response_model=MessageResponse, summary="Kitap sil")
+@app.delete("/books/{isbn}", response_model=MessageResponse, summary="Remove a book")
 def delete_book(isbn: str, library: Library = Depends(get_library)):
     book = library.remove_book(isbn)
-    return {"message": f"{book.isbn} silindi."}
+    return {"message": f"{book.isbn} removed."}
