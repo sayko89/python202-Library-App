@@ -1,5 +1,43 @@
 from dataclasses import dataclass
 
+
+class InvalidISBNError(ValueError):
+    """Girilen metin geçerli bir ISBN-10 ya da ISBN-13 değil."""
+
+
+def _check_digit_13(first12: str) -> str:
+    total = sum(int(d) * (3 if i % 2 else 1) for i, d in enumerate(first12))
+    return str((10 - total % 10) % 10)
+
+
+def _is_isbn10(text: str) -> bool:
+    if not (text[:9].isdigit() and (text[9].isdigit() or text[9] == "X")):
+        return False
+    digits = [int(d) for d in text[:9]] + [10 if text[9] == "X" else int(text[9])]
+    return sum(d * (10 - i) for i, d in enumerate(digits)) % 11 == 0
+
+
+def normalize_isbn(raw: str) -> str:
+    """Tire ve boşlukları atar, kontrol basamağını doğrular, ISBN-13 döndürür.
+
+    ISBN-10 da 13 haneye çevrilir; böylece aynı kitap iki ayrı numarayla
+    iki kez eklenemez.
+    """
+    text = "".join(raw.split()).replace("-", "").upper()
+    if text.isascii():
+        if len(text) == 10 and _is_isbn10(text):
+            first12 = "978" + text[:9]
+            return first12 + _check_digit_13(first12)
+        if (
+            len(text) == 13
+            and text.isdigit()
+            and text.startswith(("978", "979"))
+            and text[12] == _check_digit_13(text[:12])
+        ):
+            return text
+    raise InvalidISBNError(f"Geçersiz ISBN: {raw.strip() or '(boş)'}")
+
+
 @dataclass(frozen=True)
 class Book:
     title: str
@@ -7,7 +45,7 @@ class Book:
     isbn: str
 
     def __str__(self) -> str:
-        return f"{self.title} by {self.author} (ISBN: {self.isbn})"
+        return f"{self.title} - {self.author} (ISBN: {self.isbn})"
 
     def to_dict(self) -> dict:
         return {"title": self.title, "author": self.author, "isbn": self.isbn}
