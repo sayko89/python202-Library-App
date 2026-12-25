@@ -8,20 +8,20 @@ from typing import List, Optional, Union
 from book import Book, InvalidISBNError, normalize_isbn
 from services.openlibrary_client import OpenLibraryClient
 
-# Dosya, komutun hangi klasörden çalıştırıldığına göre değişmesin.
+# Use the same file no matter which folder the command is run from.
 DEFAULT_FILE = Path(__file__).with_name("library.json")
 
 
 class BookExistsError(Exception):
-    """Bu ISBN kütüphanede zaten var."""
+    """This ISBN is already in the library."""
 
 
 class BookNotFoundError(Exception):
-    """Kitap kütüphanede ya da Open Library'de yok."""
+    """The book is not in the library or not on Open Library."""
 
 
 def _same_isbn_key(isbn: str) -> str:
-    """Karşılaştırma için: eski kayıtlardaki geçersiz ISBN'ler olduğu gibi kalır."""
+    """Key for comparing ISBNs; invalid ones from old files are kept as they are."""
     try:
         return normalize_isbn(isbn)
     except InvalidISBNError:
@@ -29,7 +29,7 @@ def _same_isbn_key(isbn: str) -> str:
 
 
 def _fold(text: str) -> str:
-    """Arama için: I/ı/İ/i aynı sayılır, yani "istanbul" İSTANBUL'u da bulur."""
+    """For searching: Turkish I/ı/İ/i count as one letter, so "istanbul" finds "İSTANBUL"."""
     return text.casefold().replace("\u0307", "").replace("ı", "i")
 
 
@@ -37,25 +37,25 @@ class Library:
     def __init__(self, filename: Union[str, Path] = DEFAULT_FILE):
         self.filename = Path(filename)
         self.books: List[Book] = []
-        # FastAPI istekleri ayrı thread'lerde çalıştırır; liste ve dosya birlikte korunur.
+        # FastAPI runs requests in separate threads; this guards the list and the file together.
         self._lock = threading.Lock()
         self.load_books()
 
     def add_book(self, isbn: str) -> Book:
-        """ISBN'i Open Library'de arar ve kitabı kaydeder."""
+        """Look the ISBN up on Open Library and save the book."""
         isbn = normalize_isbn(isbn)
         if self.find_book(isbn):
-            raise BookExistsError(f"Bu ISBN zaten kayıtlı: {isbn}")
+            raise BookExistsError(f"This ISBN is already saved: {isbn}")
 
         info = OpenLibraryClient.fetch_book_info(isbn)
         if info is None:
-            raise BookNotFoundError(f"Open Library'de bulunamadı: {isbn}")
+            raise BookNotFoundError(f"Not found on Open Library: {isbn}")
 
-        book = Book(info["title"], info["authors"] or "Bilinmeyen Yazar", isbn)
+        book = Book(info["title"], info["authors"] or "Unknown author", isbn)
         with self._lock:
-            # Ağ isteği sürerken aynı kitap başka bir istekle eklenmiş olabilir.
+            # Another request may have added the same book during the network call.
             if self.find_book(isbn):
-                raise BookExistsError(f"Bu ISBN zaten kayıtlı: {isbn}")
+                raise BookExistsError(f"This ISBN is already saved: {isbn}")
             self._replace_books(self.books + [book])
         return book
 
@@ -63,7 +63,7 @@ class Library:
         with self._lock:
             book = self.find_book(isbn)
             if book is None:
-                raise BookNotFoundError(f"Kütüphanede yok: {isbn.strip()}")
+                raise BookNotFoundError(f"Not in the library: {isbn.strip()}")
             self._replace_books([b for b in self.books if b is not book])
         return book
 
@@ -78,7 +78,7 @@ class Library:
         return None
 
     def search_books(self, text: str) -> List[Book]:
-        """Başlıkta ya da yazar adında geçen metni arar (büyük/küçük harf fark etmez)."""
+        """Find books whose title or author contains the text (case-insensitive)."""
         needle = _fold(text.strip())
         return [
             b for b in self.books
@@ -93,17 +93,17 @@ class Library:
             data = json.loads(self.filename.read_text(encoding="utf-8"))
             self.books = [Book.from_dict(item) for item in data]
         except (ValueError, KeyError, TypeError):
-            # Boş listeyle devam edip üstüne yazmak eski kayıtları silerdi;
-            # okunamayan dosyayı kenara al.
+            # Starting empty and saving over the file would erase the old records,
+            # so move the unreadable file aside.
             stamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
-            backup = self.filename.with_name(f"{self.filename.name}.bozuk-{stamp}")
+            backup = self.filename.with_name(f"{self.filename.name}.broken-{stamp}")
             self.filename.replace(backup)
-            print(f"Uyarı: {self.filename.name} okunamadı, {backup.name} olarak saklandı.")
+            print(f"Warning: could not read {self.filename.name}, kept it as {backup.name}.")
 
     def _replace_books(self, books: List[Book]) -> None:
-        """Önce diske yazar, yazma başarılıysa bellekteki listeyi değiştirir."""
+        """Write to disk first; change the list in memory only if that succeeds."""
         text = json.dumps([b.to_dict() for b in books], indent=4, ensure_ascii=False)
-        # Yazma yarıda kesilirse asıl dosya bozulmasın diye geçici dosya kullanılır.
+        # A temporary file keeps the real one intact if writing is interrupted.
         temp = self.filename.with_name(self.filename.name + ".tmp")
         temp.write_text(text, encoding="utf-8")
         os.replace(temp, self.filename)

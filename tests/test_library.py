@@ -27,7 +27,7 @@ def test_missing_book_is_not_saved(library):
 
 def test_unknown_author(library, openlibrary):
     openlibrary.failing = ("/authors/",)
-    assert library.add_book(FOX).author == "Bilinmeyen Yazar"
+    assert library.add_book(FOX).author == "Unknown author"
 
 
 def test_remove_book(library):
@@ -41,25 +41,25 @@ def test_remove_book(library):
 def test_search_by_title_and_author(library):
     library.add_book(FOX)
     library.add_book(ORWELL)
-    library.books.append(Book("İSTANBUL HATIRASI", "Ahmet Ümit", "eski-kayıt"))
+    library.books.append(Book("İSTANBUL HATIRASI", "Ahmet Ümit", "old-record"))
     assert [b.isbn for b in library.search_books("orwell")] == [ORWELL]
     assert [b.isbn for b in library.search_books("FOX")] == [FOX]
-    assert [b.isbn for b in library.search_books("istanbul hatırası")] == ["eski-kayıt"]
+    assert [b.isbn for b in library.search_books("istanbul hatırası")] == ["old-record"]
     assert library.search_books("tolstoy") == []
 
 
 def test_book_with_old_invalid_isbn_can_be_removed(tmp_path):
     path = tmp_path / "library.json"
-    path.write_text(json.dumps([{"title": "Eski", "author": "A", "isbn": "123"}]), encoding="utf-8")
+    path.write_text(json.dumps([{"title": "Old", "author": "A", "isbn": "123"}]), encoding="utf-8")
     library = Library(path)
     library.remove_book("123")
     assert library.list_books() == []
 
 
-@pytest.mark.parametrize("content", ["{bozuk", '[{"title": "eksik"}]', "5"])
+@pytest.mark.parametrize("content", ["{broken", '[{"title": "incomplete"}]', "5"])
 def test_broken_file_is_kept_as_backup(tmp_path, content):
     path = tmp_path / "library.json"
     path.write_text(content, encoding="utf-8")
     assert Library(path).list_books() == []
-    [backup] = tmp_path.glob("library.json.bozuk-*")
+    [backup] = tmp_path.glob("library.json.broken-*")
     assert backup.read_text(encoding="utf-8") == content

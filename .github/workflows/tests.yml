@@ -1,4 +1,4 @@
-name: testler
+name: tests
 
 on:
   push:

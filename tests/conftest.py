@@ -1,5 +1,5 @@
-"""Testler ağa çıkmaz: Open Library'nin gerçek kayıtlarından kısaltılmış
-yanıtlar, gerçek servisteki gibi /isbn/ -> /books/ yönlendirmesiyle verilir."""
+"""Tests never touch the network: they get shortened copies of real Open Library
+records, with the same /isbn/ -> /books/ redirect as the real service."""
 import functools
 
 import httpx
@@ -8,8 +8,8 @@ import pytest
 from library import Library
 
 FOX = "9780140328721"        # Fantastic Mr. Fox
-ORWELL = "9780451524935"     # 1984: baskı kaydında yazar yok, eser kaydında var
-MISSING = "9789750000003"    # geçerli ISBN, sahte serviste kaydı yok
+ORWELL = "9780451524935"     # 1984: no author on the edition, only on the work
+MISSING = "9789750000003"    # valid ISBN, no record in the fake service
 
 REDIRECTS = {
     f"/isbn/{FOX}.json": "/books/OL7353617M.json",
@@ -34,7 +34,7 @@ RECORDS = {
 class FakeOpenLibrary:
     def __init__(self):
         self.requests = []
-        self.failing = ()  # bu öneklerle başlayan adresler 503 döndürür
+        self.failing = ()  # paths starting with these return 503
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
         path = request.url.path

@@ -2,7 +2,7 @@ from dataclasses import dataclass
 
 
 class InvalidISBNError(ValueError):
-    """Girilen metin geçerli bir ISBN-10 ya da ISBN-13 değil."""
+    """The text is not a valid ISBN-10 or ISBN-13."""
 
 
 def _check_digit_13(first12: str) -> str:
@@ -18,10 +18,10 @@ def _is_isbn10(text: str) -> bool:
 
 
 def normalize_isbn(raw: str) -> str:
-    """Tire ve boşlukları atar, kontrol basamağını doğrular, ISBN-13 döndürür.
+    """Strip hyphens and spaces, verify the check digit, return an ISBN-13.
 
-    ISBN-10 da 13 haneye çevrilir; böylece aynı kitap iki ayrı numarayla
-    iki kez eklenemez.
+    ISBN-10 is converted to 13 digits too, so the same book cannot be added
+    twice under two different numbers.
     """
     text = "".join(raw.split()).replace("-", "").upper()
     if text.isascii():
@@ -35,7 +35,7 @@ def normalize_isbn(raw: str) -> str:
             and text[12] == _check_digit_13(text[:12])
         ):
             return text
-    raise InvalidISBNError(f"Geçersiz ISBN: {raw.strip() or '(boş)'}")
+    raise InvalidISBNError(f"Invalid ISBN: {raw.strip() or '(empty)'}")
 
 
 @dataclass(frozen=True)
