@@ -1,3 +1,4 @@
+import re
 from typing import List, Optional
 
 import httpx
@@ -15,7 +16,7 @@ class OpenLibraryClient:
 
     @staticmethod
     def fetch_book_info(isbn: str) -> Optional[dict]:
-        """Return {title, authors}, or None if there is no such book.
+        """Return {title, authors, year, pages}, or None if there is no such book.
 
         Raises OpenLibraryError when the service fails.
         """
@@ -31,7 +32,19 @@ class OpenLibraryClient:
             if edition is None or not edition.get("title"):
                 return None
             names = OpenLibraryClient._author_names(client, edition)
-        return {"title": edition["title"], "authors": ", ".join(names)}
+        pages = edition.get("number_of_pages")
+        return {
+            "title": edition["title"],
+            "authors": ", ".join(names),
+            "year": OpenLibraryClient._year(edition.get("publish_date")),
+            "pages": pages if isinstance(pages, int) and pages > 0 else None,
+        }
+
+    @staticmethod
+    def _year(publish_date) -> Optional[int]:
+        """Open Library dates are free text: "October 1, 1988", "2003", "May 1999"..."""
+        match = re.search(r"\b(1[4-9]|20)\d{2}\b", str(publish_date or ""))
+        return int(match.group()) if match else None
 
     @staticmethod
     def _author_names(client: httpx.Client, edition: dict) -> List[str]:
