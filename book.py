@@ -1,4 +1,7 @@
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
+from typing import Optional
+
+STATUSES = ("to-read", "reading", "finished")
 
 
 class InvalidISBNError(ValueError):
@@ -43,13 +46,29 @@ class Book:
     title: str
     author: str
     isbn: str
+    year: Optional[int] = None
+    pages: Optional[int] = None
+    status: str = "to-read"
 
     def __str__(self) -> str:
-        return f"{self.title} - {self.author} (ISBN: {self.isbn})"
+        details = [str(self.year)] if self.year else []
+        if self.pages:
+            details.append(f"{self.pages} pages")
+        details.append(f"ISBN: {self.isbn}")
+        return f"[{self.status}] {self.title} - {self.author} ({', '.join(details)})"
 
     def to_dict(self) -> dict:
-        return {"title": self.title, "author": self.author, "isbn": self.isbn}
+        return asdict(self)
 
     @staticmethod
     def from_dict(data: dict) -> "Book":
-        return Book(title=data["title"], author=data["author"], isbn=data["isbn"])
+        # Files saved before version 1.2 have only title, author and isbn.
+        status = data.get("status")
+        return Book(
+            title=data["title"],
+            author=data["author"],
+            isbn=data["isbn"],
+            year=data.get("year"),
+            pages=data.get("pages"),
+            status=status if status in STATUSES else "to-read",
+        )

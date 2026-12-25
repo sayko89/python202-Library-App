@@ -1,15 +1,17 @@
 import json
 import os
 import threading
+from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
 from typing import List, Optional, Union
 
-from book import Book, InvalidISBNError, normalize_isbn
+from book import STATUSES, Book, InvalidISBNError, normalize_isbn
 from services.openlibrary_client import OpenLibraryClient
 
 # Use the same file no matter which folder the command is run from.
 DEFAULT_FILE = Path(__file__).with_name("library.json")
+UNKNOWN_AUTHOR = "Unknown author"
 
 
 class BookExistsError(Exception):
@@ -44,26 +46,35 @@ class Library:
     def add_book(self, isbn: str) -> Book:
         """Look the ISBN up on Open Library and save the book."""
         isbn = normalize_isbn(isbn)
-        if self.find_book(isbn):
-            raise BookExistsError(f"This ISBN is already saved: {isbn}")
+        self._check_is_new(isbn)
 
         info = OpenLibraryClient.fetch_book_info(isbn)
         if info is None:
             raise BookNotFoundError(f"Not found on Open Library: {isbn}")
 
-        book = Book(info["title"], info["authors"] or "Unknown author", isbn)
+        author = info["authors"] or UNKNOWN_AUTHOR
+        return self._save_new(Book(info["title"], author, isbn, info["year"], info["pages"]))
+
+    def add_manually(self, isbn: str, title: str, author: str = "") -> Book:
+        """Save a book with typed-in details, for books Open Library does not have."""
+        if not title.strip():
+            raise ValueError("The title cannot be empty.")
+        return self._save_new(
+            Book(title.strip(), author.strip() or UNKNOWN_AUTHOR, normalize_isbn(isbn))
+        )
+
+    def set_status(self, isbn: str, status: str) -> Book:
+        if status not in STATUSES:
+            raise ValueError(f"Status must be one of: {', '.join(STATUSES)}")
         with self._lock:
-            # Another request may have added the same book during the network call.
-            if self.find_book(isbn):
-                raise BookExistsError(f"This ISBN is already saved: {isbn}")
-            self._replace_books(self.books + [book])
-        return book
+            old = self._get_book(isbn)
+            new = replace(old, status=status)
+            self._replace_books([new if b is old else b for b in self.books])
+        return new
 
     def remove_book(self, isbn: str) -> Book:
         with self._lock:
-            book = self.find_book(isbn)
-            if book is None:
-                raise BookNotFoundError(f"Not in the library: {isbn.strip()}")
+            book = self._get_book(isbn)
             self._replace_books([b for b in self.books if b is not book])
         return book
 
@@ -85,6 +96,33 @@ class Library:
             if needle in _fold(b.title) or needle in _fold(b.author)
         ]
 
+    def stats(self) -> dict:
+        """Books per status, and pages of the finished books whose length is known."""
+        finished = [b for b in self.books if b.status == "finished"]
+        return {
+            "total": len(self.books),
+            "by_status": {s: sum(b.status == s for b in self.books) for s in STATUSES},
+            "pages_read": sum(b.pages or 0 for b in finished),
+            "finished_without_page_count": sum(not b.pages for b in finished),
+        }
+
+    def _get_book(self, isbn: str) -> Book:
+        book = self.find_book(isbn)
+        if book is None:
+            raise BookNotFoundError(f"Not in the library: {isbn.strip()}")
+        return book
+
+    def _check_is_new(self, isbn: str) -> None:
+        if self.find_book(isbn):
+            raise BookExistsError(f"This ISBN is already saved: {isbn}")
+
+    def _save_new(self, book: Book) -> Book:
+        with self._lock:
+            # Checked under the lock: another request may have just added the same book.
+            self._check_is_new(book.isbn)
+            self._replace_books(self.books + [book])
+        return book
+
     def load_books(self) -> None:
         self.books = []
         if not self.filename.exists():
@@ -92,7 +130,7 @@ class Library:
         try:
             data = json.loads(self.filename.read_text(encoding="utf-8"))
             self.books = [Book.from_dict(item) for item in data]
-        except (ValueError, KeyError, TypeError):
+        except (ValueError, KeyError, TypeError, AttributeError):
             # Starting empty and saving over the file would erase the old records,
             # so move the unreadable file aside.
             stamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")

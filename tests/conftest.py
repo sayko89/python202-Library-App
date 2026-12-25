@@ -18,10 +18,16 @@ REDIRECTS = {
 RECORDS = {
     "/books/OL7353617M.json": {
         "title": "Fantastic Mr. Fox",
+        "publish_date": "October 1, 1988",
+        "number_of_pages": 96,
         "authors": [{"key": "/authors/OL34184A"}],
         "works": [{"key": "/works/OL45804W"}],
     },
-    "/books/OL62592264M.json": {"title": "1984", "works": [{"key": "/works/OL1168083W"}]},
+    "/books/OL62592264M.json": {
+        "title": "1984",
+        "publish_date": "1984",
+        "works": [{"key": "/works/OL1168083W"}],
+    },
     "/works/OL1168083W.json": {
         "title": "1984",
         "authors": [{"author": {"key": "/authors/OL118077A"}}],
